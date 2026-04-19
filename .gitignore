@@ -1,0 +1,4 @@
+.env
+DATA/
+miniconda3/
+*.txt
