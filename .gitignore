@@ -3,3 +3,5 @@ DATA/
 miniconda3/
 *.txt
 notebook/boxplot_latian.ipynb
+influxdb3_data/
+wakwawa.csv

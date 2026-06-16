@@ -1,0 +1,24 @@
+services:
+  influxdb:
+    image: influxdb:3-core
+    container_name: influxdb
+
+    ports:
+      - "8086:8086"
+
+    volumes:
+      - ./influxdb3_data:/home/influxdb3/.influxdb
+
+    command:
+      - influxdb3
+      - serve
+      - --node-id
+      - umar-node-01
+      - --object-store
+      - file
+      - --data-dir
+      - /home/influxdb3/.influxdb
+      - --http-bind
+      - 0.0.0.0:8086
+
+    restart: unless-stopped
