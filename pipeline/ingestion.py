@@ -1,11 +1,17 @@
 import os
 import requests
+import joblib
+import numpy as np
+import influxdb_client
+# -- Modul bikin sndiri --
 import request_data
 import preprocess_data
 import features_engineering
 import data_transformation
-from dotenv import load_dotenv
 from time_fetcher import time_fetcher_wit
+# ------------------------
+from dotenv import load_dotenv
+from influxdb_client.client.write_api import SYNCHRONOUS
 load_dotenv()
 
 ### -------------------------------------------------------- ### 
@@ -69,7 +75,7 @@ df_merged_notnull = features_engineering.cyclic_datetime(df_merged_notnull, day,
 
 
 ### -------------------------------------------------------- ### 
-# 8. Features Engineering (Adding Performance Ratio) - UNTESTED
+# 8. Features Engineering (Adding Performance Ratio)
 ### -------------------------------------------------------- ### 
 
 df_merged_notnull = features_engineering.add_performance_ratio(df_merged_notnull)
@@ -92,9 +98,7 @@ target_columns_IQR = [
 df_merged_iqr = df_merged_notnull.copy()
 df_merged_iqr[target_columns_IQR] = data_transformation.iqr_impute_tsdata(df_merged_iqr[target_columns_IQR])
 
-print(df_merged_iqr.head())
-
-# 9.2. Reordering Columns (menyesuaikan dengan template saat melatih ML) - UNTESTED
+# 9.2. Reordering Columns (menyesuaikan dengan template saat melatih ML)
 df_merged_reordered = df_merged_iqr[[
   'relative_humidity', 'R-phase DCI(mA)(mA)',
   'battery cell maximum voltage(mV)', 'SoC(%)', 'AC Voltage R/U/A(V)',
@@ -121,19 +125,53 @@ robust_scaler = joblib.load(config_path + 'robust_scaler.joblib')
 urutan_yang_benar = robust_scaler.feature_names_in_ # Urutan kolom yg bnr
 df_merged_reordered[urutan_yang_benar] = robust_scaler.transform(df_merged_reordered[urutan_yang_benar])
 
-print(df_merged_reordered.head())
 
-# 9.4. Min Max Scaling Transformation - UNTESTED
+# 9.4. Min Max Scaling Transformation
 # Cek Nilai infinite
+
 print("Apakah ada nilai INF:", np.isinf(df_merged_reordered).values.any())
 inf_columns = np.isinf(df_merged_reordered).sum()
 print("\nJumlah nilai INF per kolom:")
 print(inf_columns[inf_columns > 0])
 
 # Min Max Process
+
 min_max_scaler = joblib.load(config_path + 'min_max_scaler.joblib')
 urutan_yang_benar_minmax = min_max_scaler.feature_names_in_ # Urutan kolom yg bnr
-df_merged_reordered[df_merged_reordered.columns] = min_max_scaler.transform(df_merged_reordered)
+df_merged_reordered[urutan_yang_benar_minmax] = min_max_scaler.transform(df_merged_reordered[urutan_yang_benar_minmax])
 print(df_merged_reordered.head())
 
+# 9.5 Get rid of the last row so it could continue to the next one without create duplication
+
+df_inference = df_merged_reordered.iloc[:-1].copy()
+df_dashboard = df_merged_iqr.iloc[:-1].copy()
+
+### -------------------------------------------------------- ### 
+# 10. Data Load 
+### -------------------------------------------------------- ### 
+
+# 10.1 Load to InfluxDB for Dashboard in Grafana
+bucket = os.getenv('bucket_name')
+org = os.getenv('org_name')
+token = os.getenv('token_value')
+url = os.getenv('url_path')
+
+client = influxdb_client.InfluxDBClient(
+  url= url,
+  token= token,
+  org= org
+)
+
+write_api = client.write_api(write_options= SYNCHRONOUS)
+write_api.write(
+  bucket=bucket, 
+  org=org, 
+  record=df_dashboard, 
+  data_frame_measurement_name= "plts_predictive_analytics_NM" # NM: North Maluku
+  )
+
+# 10.2 Load to CSV for ML Inference Later
+pipeline_path = os.getenv('pipeline_path')
+end_unix = int(end_utc.timestamp())
+df_inference.to_csv(pipeline_path + f'data_{end_unix}.csv')
 
