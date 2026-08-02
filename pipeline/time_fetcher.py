@@ -17,3 +17,7 @@ def time_fetcher_wit():
   end_utc = today_WIT.astimezone(timezone.utc) # Convert to UTC
 
   return start_utc, end_utc
+
+start, stop = time_fetcher_wit()
+print(f"Start: {start}")
+print(f"Stop: {stop}")

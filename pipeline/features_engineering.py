@@ -164,6 +164,13 @@ def add_performance_ratio(df_merged_notnull):
     df_merged_notnull["Performance Ratio PV3"] = df_merged_notnull["DC Voltage PV3(V)"] / (df_merged_notnull["clearsky_gti"] + 1e-5)
     df_merged_notnull["Performance Ratio PV4"] = df_merged_notnull["DC Voltage PV4(V)"] / (df_merged_notnull["clearsky_gti"] + 1e-5)
 
+    for i in range(1, 5):
+      df_merged_notnull[f'Performance Ratio PV{i}'] = np.where(
+        df_merged_notnull['clearsky_gti'] > 0.05,
+        df_merged_notnull[f'Performance Ratio PV{i}'],
+        0
+    )
+
     return df_merged_notnull
   
   except Exception as e:
